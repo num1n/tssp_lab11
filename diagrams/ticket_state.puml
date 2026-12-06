@@ -1,0 +1,42 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontSize 12
+skinparam ArrowColor #444444
+hide empty description
+title Діаграма станів: «Заявка до служби підтримки»
+
+state "Нова" as New
+state "У роботі" as InProgress
+state "Вирішена" as Resolved
+state "Закрита" as Closed #C5E0B4
+state "Скасована" as Cancelled #F4B183
+
+New : entry / registerTicket(), notifySupport()
+InProgress : entry / logStatusChange()
+Resolved : entry / startConfirmTimer(), notifyUser()
+Resolved : exit / stopConfirmTimer()
+Closed : entry / logStatusChange()
+Cancelled : entry / logStatusChange()
+
+[*] --> New : створити заявку
+
+New --> InProgress : взяти в роботу [призначено виконавця]\n/ assignSpecialist(), notifyUser()
+New --> Cancelled : скасувати [роботи не розпочато]\n/ notifyUser()
+
+InProgress --> InProgress : передати іншому спеціалісту\n[не вдається усунути]\n/ assignAnotherSpecialist()
+InProgress --> Resolved : завершити роботи\n/ saveSolution()
+
+Resolved --> InProgress : користувач відхиляє рішення\n[повторень < 3]\n/ reopenTicket()
+Resolved --> InProgress : користувач відхиляє рішення\n[повторень >= 3]\n/ assignAnotherSpecialist()
+Resolved --> Closed : користувач підтверджує\n/ closeTicket()
+Resolved --> Closed : спливив строк підтвердження\n[минуло 5 діб]\n/ autoCloseTicket(), notifyUser()
+
+Closed --> [*]
+Cancelled --> [*]
+
+legend right
+  |= Колір |= Значення |
+  |<#C5E0B4>| Заявку закрито |
+  |<#F4B183>| Заявку скасовано |
+endlegend
+@enduml
