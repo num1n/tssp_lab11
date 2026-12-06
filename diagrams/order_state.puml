@@ -1,0 +1,63 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontSize 12
+skinparam ArrowColor #444444
+hide empty description
+title Діаграма станів: «Замовлення» (Order), StyleHub
+
+state New
+state PendingPayment
+state Paid
+state Reserved
+state Packaged
+state Shipped
+state Delivered #C5E0B4
+state Cancelled #F4B183
+state Returned #F4B183
+state Error #FFE4E1
+
+PendingPayment : entry / startPaymentTimer()
+PendingPayment : exit / stopPaymentTimer()
+Cancelled : entry / logStatusChange()
+Returned : entry / logStatusChange()
+Error : entry / logError()
+
+[*] --> New : createOrder
+
+New --> PendingPayment : placeOrder [cartNotEmpty]\n/ saveOrder()
+New --> Cancelled : cancel / notifyCustomer()
+
+PendingPayment --> Paid : paymentReceived [validPayment]\n/ chargeCustomer()
+PendingPayment --> PendingPayment : paymentFailed [attempts < 3]\n/ notifyRetry()
+PendingPayment --> Cancelled : paymentFailed [attempts >= 3]\n/ notifyCustomer()
+PendingPayment --> Cancelled : timeout [30 хв]\n/ notifyCustomer()
+PendingPayment --> Cancelled : cancel / notifyCustomer()
+
+Paid --> Reserved : reserveStock [stockAvailable]\n/ allocateStock()
+Paid --> Error : reserveStock [!stockAvailable]\n/ notifyAdmin()
+Paid --> Cancelled : cancel / refundCustomer()
+
+Error --> Reserved : retry [stockReplenished]\n/ allocateStock()
+Error --> Cancelled : cancel / refundCustomer()
+
+Reserved --> Packaged : pack / allocatePackage()
+Reserved --> Cancelled : cancel\n/ releaseStock(), refundCustomer()
+
+Packaged --> Shipped : ship / createShipment()
+
+Shipped --> Delivered : deliver / confirmDelivery()
+Shipped --> Returned : deliveryFailed [parcelReturned]\n/ refundCustomer()
+
+Delivered --> Returned : returnRequest [withinReturnPeriod]\n/ refundCustomer()
+Delivered --> [*] : timeout [14 днів]
+
+Cancelled --> [*]
+Returned --> [*]
+
+legend right
+  |= Колір |= Значення |
+  |<#C5E0B4>| Успішне завершення |
+  |<#F4B183>| Скасовано / повернено |
+  |<#FFE4E1>| Помилка |
+endlegend
+@enduml
